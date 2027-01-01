@@ -247,16 +247,17 @@ struct WeekSummary: Equatable {
     var perDay: Int { daysLeft > 0 ? Int((Double(left) / Double(daysLeft)).rounded(.up)) : 0 }
 
     init(of day: String, activities: [Activity], settings: Settings, today: String) {
-        days = Day.week(day)
+        let span = Day.week(day)
+        days = span
         goal = settings.weeklyGoal
-        let week = activities.filter { $0.day >= days[0] && $0.day <= days[6] }
+        let week = activities.filter { $0.day >= span[0] && $0.day <= span[6] }
         total = Int(week.reduce(0) { $0 + $1.minutes }.rounded())
         var sums: [String: Double] = [:]
         week.forEach { sums[$0.sport, default: 0] += $0.minutes }
         for (sport, goal) in settings.sportGoals where goal > 0 && !settings.hidden.contains(sport) { sums[sport, default: 0] += 0 }
         rows = sums.map { Row(sport: $0.key, minutes: Int($0.value.rounded()), goal: settings.sportGoals[$0.key].flatMap { $0 > 0 ? $0 : nil }) }
             .sorted { ($1.minutes, $0.sport) < ($0.minutes, $1.sport) }
-        daysLeft = today > days[6] ? 0 : days.filter { $0 >= today }.count
+        daysLeft = today > span[6] ? 0 : span.filter { $0 >= today }.count
     }
 
     func title(_ style: Settings.Title) -> String {
