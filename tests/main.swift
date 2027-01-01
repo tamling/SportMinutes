@@ -47,6 +47,14 @@ check(parsed[0].sport == "Cycling" && parsed[1].sport == "Cycling" && parsed[2].
 check(parsed[1].title == "Morning trip, fast" && parsed[1].time == "08:27", "title and time")
 check(parsed[2].time == "18:00", "earliest exercise")
 
+// Nonsense from the server
+func odd(_ day: String, _ minutes: String) -> Int {
+    let text = #"{"sessions":[{"id":"x","type":"individual","name":"Ride","duration_minutes":"# + minutes + #","entry_date":""# + day + #""}],"pagination":{"totalCount":1,"hasMore":false}}"#
+    return (try? JSONDecoder().decode(SparkyPage.self, from: Data(text.utf8)).activities.count) ?? -1
+}
+check(odd("2026-04-13", "20") == 1 && odd("2026-04-13T00:00:00Z", "20") == 1, "normal entry")
+check(odd("2026-04-13", "1e300") == 0 && odd("2026-04-13", "-5") == 0 && odd("2026-99-99", "20") == 0 && odd("../../etc/x", "20") == 0, "nonsense dropped")
+
 // Duplicates
 setenv("TZ", "Europe/Oslo", 1)
 NSTimeZone.resetSystemTimeZone()
@@ -100,6 +108,7 @@ let ics = Export.ics(list, name: { $0 == "Walking" ? "Spaziergang, lang" : $0 })
 check(ics.contains("DTSTART:20270101T073000Z\r\nDTEND:20270101T083000Z\r\n"), ics)
 check(ics.contains("DTSTART;VALUE=DATE:20270102\r\nDTEND;VALUE=DATE:20270103\r\n"), "all day")
 check(ics.contains("SUMMARY:Spaziergang\\, lang (15 min)\r\n"), "escaped")
+check(!Export.ics([act("x\r\nATTACH:evil", "Cycling", "2027-01-01", nil, 5, "S")], name: { $0 }).contains("\r\nATTACH"), "no foreign calendar lines")
 check(Export.fold(String(repeating: "ä", count: 100)).components(separatedBy: "\r\n").allSatisfy { $0.utf8.count <= 75 }, "fold")
 
 // Backups

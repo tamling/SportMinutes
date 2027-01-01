@@ -42,6 +42,14 @@ The app looks for a new release once a day and shows an "Update" button in the o
 - If the same workout comes from Strava and Apple Health, it counts once. Two entries are the same if they overlap by at least half of the shorter one. Your own entries win over Strava, Strava wins over Apple Health.
 - Categories can be renamed or left out in the settings.
 
+## Security
+
+- The app only reads from SparkyFitness, only over HTTPS, and does not follow redirects, so the API key reaches no other server.
+- Apart from that it only contacts GitHub, for updates.
+- The API key is in the keychain and never in the data file, backups or exports.
+- The data file and the backups can only be read by your user. They are not encrypted.
+- Before every release, the code is checked for known weaknesses (Semgrep) and the whole history for secrets (gitleaks). If something is found, there is no release.
+
 ## Files
 
 - Data: `~/Library/Application Support/SportMinutes/data.json`

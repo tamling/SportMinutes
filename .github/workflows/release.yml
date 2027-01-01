@@ -5,15 +5,33 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency: release
 
 jobs:
-  release:
-    runs-on: macos-latest
+  # No release without a clean security check: known weaknesses in the code, and secrets in the whole history.
+  security:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Semgrep
+        run: |
+          pipx install semgrep
+          semgrep scan --error --metrics=off --config p/swift --config p/secrets --config p/github-actions --config p/security-audit --config p/python
+      - name: Secrets in the history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 git /repo --redact --no-banner
+
+  release:
+    needs: security
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Test
         run: bash tests/run.sh
@@ -27,8 +45,10 @@ jobs:
 
       # An old version has to replace itself with the newest release and start again.
       - name: Update from inside the app
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          NEWEST="$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" https://api.github.com/repos/${{ github.repository }}/releases/latest | plutil -extract tag_name raw -)"
+          NEWEST="$(gh release view --json tagName --jq .tagName)"
           cp -R . "$RUNNER_TEMP/old"
           plutil -replace CFBundleShortVersionString -string 0.1 "$RUNNER_TEMP/old/App/Info.plist"
           bash "$RUNNER_TEMP/old/install.sh"
@@ -69,3 +89,13 @@ jobs:
           fi
           git archive --format=zip --prefix=SportMinutes/ -o SportMinutes.zip HEAD
           gh release create "v$VERSION" SportMinutes.zip install.sh --target "$(git rev-parse HEAD)" --title "$VERSION ($DATE)" --generate-notes
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Install the published release
+        run: |
+          sleep 15
+          curl -fsSL -o "$RUNNER_TEMP/install.sh" https://github.com/tamling/SportMinutes/releases/latest/download/install.sh
+          bash "$RUNNER_TEMP/install.sh"
+          NOW="$(plutil -extract CFBundleShortVersionString raw /Applications/SportMinutes.app/Contents/Info.plist)"
+          echo "Published: $VERSION, installed: $NOW"
+          [ "$NOW" = "$VERSION" ]

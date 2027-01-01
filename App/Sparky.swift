@@ -47,6 +47,7 @@ enum Sparky {
             if !p.pagination.hasMore || p.sessions.isEmpty { return list }
             if let cutoff = cutoff, let oldest = p.sessions.compactMap(\.entry_date).min(), oldest < cutoff { return list }
             number += 1
+            if number > 500 { throw AppError("Sparky sent too many pages") }
         }
     }
 }

@@ -2,9 +2,8 @@
 # Installs or updates SportMinutes: builds the app and starts it. Run it again at any time to update.
 set -euo pipefail
 
-REPO="https://github.com/tamling/SportMinutes.git"
+RELEASE="https://github.com/tamling/SportMinutes/releases/latest/download/SportMinutes.zip"
 APP_PATH="/Applications/SportMinutes.app"
-SRC_DIR="$HOME/Library/Application Support/SportMinutes/source"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
@@ -15,7 +14,8 @@ build_app() { # source folder, output folder
   cp "$1/App/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
   xcrun --sdk macosx swiftc -O -swift-version 5 -module-name SportMinutes \
     -target "$(uname -m)-apple-macos14.0" "$1"/App/*.swift -o "$app/Contents/MacOS/SportMinutes"
-  codesign --force --sign - "$app"
+  # The hardened runtime keeps other programs from loading code into the app.
+  codesign --force --options runtime --sign - "$app"
 }
 
 # Used by the workflows: build the app only, install nothing.
@@ -29,11 +29,14 @@ xcrun --find swiftc >/dev/null 2>&1 || fail "Xcode Command Line Tools are missin
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 if [ ! -f "$SRC/App/main.swift" ]; then
-  # Started on its own: fetch the newest source and continue with its script, never with an outdated copy.
-  SRC="$SRC_DIR"
-  mkdir -p "$(dirname "$SRC")"
-  if [ -d "$SRC/.git" ]; then git -C "$SRC" pull -q --ff-only; else git clone -q "$REPO" "$SRC"; fi
-  exec bash "$SRC/install.sh"
+  # Started on its own: build the source of the newest release, which has passed all checks.
+  NEW="$(mktemp -d)"
+  trap 'rm -rf "$NEW"' EXIT
+  curl -fsSL --proto '=https' --proto-redir '=https' -o "$NEW/source.zip" "$RELEASE" || fail "The release could not be downloaded."
+  ditto -x -k "$NEW/source.zip" "$NEW"
+  rm -rf "$HOME/Library/Application Support/SportMinutes/source" # Used up to v1.1.
+  bash "$NEW/SportMinutes/install.sh"
+  exit 0
 fi
 
 echo "Building SportMinutes $(sed -n '/CFBundleShortVersionString/{n;s/.*<string>\(.*\)<.*/\1/p;}' "$SRC/App/Info.plist") ..."

@@ -195,6 +195,8 @@ enum Day {
         return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) ?? Date(timeIntervalSince1970: 0)
     }
 
+    static func isValid(_ day: String) -> Bool { of(utc(day), zone: calendar.timeZone) == day }
+
     static func add(_ days: Int, to day: String) -> String {
         of(calendar.date(byAdding: .day, value: days, to: utc(day))!, zone: calendar.timeZone)
     }
@@ -308,7 +310,8 @@ struct SparkyPage: Decodable {
     static func activity(_ s: Session) -> Activity? {
         let minutes = s.duration_minutes ?? s.total_duration_minutes ?? 0
         // Sparky keeps the daily calories of Apple Health as entries without a duration.
-        guard let date = s.entry_date, date.count >= 10, minutes >= 1, s.name != "Active Calories", s.status != "planned" else { return nil }
+        // Nonsense from the server is dropped: real days only, and nothing longer than a week.
+        guard let day = s.entry_date.map({ String($0.prefix(10)) }), Day.isValid(day), (1...10_080).contains(minutes), s.name != "Active Calories", s.status != "planned" else { return nil }
         let notes = s.notes ?? "", name = s.name ?? s.exercise_snapshot?.name ?? "Workout"
         let first = s.exercises?.filter { $0.entry_time != nil }.min { $0.entry_time! < $1.entry_time! }
         let raw: String
@@ -320,7 +323,7 @@ struct SparkyPage: Decodable {
             let category = s.exercise_snapshot?.category ?? ""
             raw = Sport.all.contains(Sport.category(name)) || category.isEmpty ? name : category
         }
-        return Activity(id: s.id, sport: Sport.category(raw), title: name, day: String(date.prefix(10)),
+        return Activity(id: s.id, sport: Sport.category(raw), title: name, day: day,
                         time: (s.entry_time ?? first?.entry_time).map { String($0.prefix(5)) },
                         zone: s.record_timezone ?? first?.record_timezone,
                         minutes: minutes, distanceKm: s.distance.flatMap { $0 > 0 ? $0 : nil }, source: s.source ?? "Sparky")
@@ -359,7 +362,7 @@ enum Export {
             return comma ? t.replacingOccurrences(of: ".", with: ",") : t
         }
         let rows = list.map { a in
-            [a.day, a.time ?? "", field(name(a.sport)), field(a.title), number(a.minutes, 0),
+            [field(a.day), field(a.time ?? ""), field(name(a.sport)), field(a.title), number(a.minutes, 0),
              a.distanceKm.map { number($0, 2) } ?? "", field(a.source)].joined(separator: separator)
         }
         let head = ["Date", "Time", "Category", "Title", "Minutes", "Distance (km)", "Source"].joined(separator: separator)
@@ -378,7 +381,7 @@ enum Export {
         var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//timoamling.no//SportMinutes//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Sport"]
         for a in list {
             let sport = name(a.sport), minutes = Int(a.minutes.rounded())
-            lines += ["BEGIN:VEVENT", "UID:\(a.id)@sportminutes", "DTSTAMP:\(utc.string(from: now))"]
+            lines += ["BEGIN:VEVENT", "UID:\(text(a.id))@sportminutes", "DTSTAMP:\(utc.string(from: now))"]
             if let start = a.start {
                 lines += ["DTSTART:\(utc.string(from: start))", "DTEND:\(utc.string(from: start.addingTimeInterval(a.minutes * 60)))"]
             } else {
@@ -413,7 +416,7 @@ enum Backup {
     static func day(_ file: String) -> String? {
         guard file.hasPrefix("SportMinutes-"), file.hasSuffix(".json") else { return nil }
         let day = String(file.dropFirst(13).dropLast(5))
-        return day.count == 10 && Day.of(Day.utc(day), zone: Day.calendar.timeZone) == day ? day : nil
+        return Day.isValid(day) ? day : nil
     }
 
     /// The files beyond the newest 30. Other files in the folder are never touched.
