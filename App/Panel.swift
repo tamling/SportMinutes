@@ -14,8 +14,8 @@ final class DropPanel: NSObject, NSWindowDelegate {
     /// Clicking the icon already takes the focus away and closes the panel, so a moment ago still counts as open.
     var wasOpen: Bool { panel.isVisible || Date().timeIntervalSince(closedAt) < 0.3 }
 
-    init(model: Model, showSettings: @escaping () -> Void, showExport: @escaping () -> Void) {
-        let controller = NSHostingController(rootView: PanelView(model: model, showSettings: showSettings, showExport: showExport)
+    init(model: Model, showSettings: @escaping () -> Void, showExport: @escaping () -> Void, showAbout: @escaping () -> Void) {
+        let controller = NSHostingController(rootView: PanelView(model: model, showSettings: showSettings, showExport: showExport, showAbout: showAbout)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)))
         controller.sizingOptions = .preferredContentSize
         panel = KeyPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 480), styleMask: [.borderless, .nonactivatingPanel],

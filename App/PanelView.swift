@@ -56,6 +56,7 @@ struct PanelView: View {
     @ObservedObject var model: Model
     let showSettings: () -> Void
     let showExport: () -> Void
+    var showAbout: () -> Void = {}
     @State var editing: Activity?
 
     var body: some View {
@@ -111,7 +112,16 @@ struct PanelView: View {
             status
             Spacer(minLength: 4)
             icon("arrow.triangle.2.circlepath", "Sync now") { model.sync() }.disabled(model.syncing || !model.configured)
-            icon("gearshape", "Settings", action: showSettings)
+            Menu {
+                Button("Settings …", action: showSettings)
+                Button("About SportMinutes", action: showAbout)
+                Divider()
+                Button("Quit SportMinutes") { NSApp.terminate(nil) }
+            } label: {
+                Image(systemName: "gearshape").font(.system(size: 14))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .foregroundStyle(.secondary).help("Settings, About, Quit").accessibilityLabel("Menu")
         }
     }
 

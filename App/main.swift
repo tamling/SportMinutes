@@ -31,7 +31,8 @@ enum RingIcon {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = Model()
-    private lazy var panel = DropPanel(model: model, showSettings: { [weak self] in self?.showSettings() }, showExport: { [weak self] in self?.showExport() })
+    private lazy var panel = DropPanel(model: model, showSettings: { [weak self] in self?.showSettings() }, showExport: { [weak self] in self?.showExport() },
+                                       showAbout: { [weak self] in self?.showAbout() })
     private var item: NSStatusItem!
     private var watch: AnyCancellable?
     private var shown: (title: String, fraction: Double)?
@@ -104,9 +105,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.close()
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings …", action: #selector(openSettings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "About SportMinutes", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit SportMinutes", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 5), in: button)
+    }
+
+    @objc private func showAbout() {
+        panel.close()
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        let base: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: center]
+        let credits = NSMutableAttributedString(string: "Weekly sport minutes from SparkyFitness\n", attributes: base)
+        credits.append(NSAttributedString(string: "github.com/tamling/SportMinutes",
+                                          attributes: base.merging([.link: URL(string: "https://github.com/tamling/SportMinutes")!]) { $1 }))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
     @objc private func openSettings() { showSettings() }

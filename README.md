@@ -22,7 +22,7 @@ bash <(curl -fsSL https://github.com/tamling/SportMinutes/releases/latest/downlo
 
 Requirements: macOS 14+, Xcode or the Command Line Tools.
 
-Left click opens the overview, right click the menu with "Quit". No icon in the menu bar? Open SportMinutes from Applications again. The settings then appear.
+Click the icon to open the overview. The gear at the bottom has Settings, About and Quit. No icon in the menu bar? Open SportMinutes from Applications again. The settings then appear.
 
 ## Updates
 
