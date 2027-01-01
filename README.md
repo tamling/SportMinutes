@@ -19,9 +19,13 @@ A macOS menu bar app that shows how many minutes of sport you did this week. It 
 bash <(curl -fsSL https://github.com/tamling/SportMinutes/releases/latest/download/install.sh)
 ```
 
-Run it again to update. Requirements: macOS 14+, Xcode or the Command Line Tools.
+Requirements: macOS 14+, Xcode or the Command Line Tools.
 
 Left click opens the overview, right click the menu with "Quit". No icon in the menu bar? Open SportMinutes from Applications again. The settings then appear.
+
+## Updates
+
+The app looks for a new release once a day and shows an "Update" button in the overview. You can also check in Settings > Goal. An update builds the new version, installs it and restarts the app, which takes about a minute. The install command above does the same. If an update fails, the details are in `~/Library/Application Support/SportMinutes/update.log`.
 
 ## Connect SparkyFitness
 

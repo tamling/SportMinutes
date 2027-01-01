@@ -88,6 +88,9 @@ check(Server.url("debian-sparky.lan/")?.absoluteString == "https://debian-sparky
 check(Server.url("http://debian-sparky.lan") == nil, "no plain HTTP")
 check(Server.url("") == nil, "empty server")
 
+// Versions
+check(Version.isNewer("1.10", than: "1.9") && !Version.isNewer("1.9", than: "1.10") && !Version.isNewer("1.1", than: "1.1"), "versions")
+
 // Export
 let list = [act("1", "Cycling", "2027-01-01", "08:30", 60, "Strava", title: "=Ride; \"fast\""), act("2", "Walking", "2027-01-02", nil, 15, Activity.manual)]
 let csv = Export.csv(list, name: { $0 }, comma: false)

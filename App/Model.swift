@@ -52,6 +52,10 @@ final class Model: ObservableObject {
     @Published private(set) var lastBackup: Date?
     @Published private(set) var notice = ""
     @Published private(set) var hasKey = false
+    /// The version of a newer release, if there is one.
+    @Published private(set) var update: String?
+    @Published private(set) var updating = false
+    @Published private(set) var updateStatus = ""
 
     private let files: Files
     private var key: String?
@@ -59,6 +63,7 @@ final class Model: ObservableObject {
     private var lastBackupData: Data?
     private var lastBackupDay = ""
     private var lastTry = Date.distantPast
+    private var lastUpdateCheck = Date.distantPast
 
     init(files: Files = .standard) { self.files = files }
 
@@ -114,6 +119,7 @@ final class Model: ObservableObject {
         }
         backUp()
         if Date().timeIntervalSince(lastTry) > 30 * 60 { sync() }
+        if Date().timeIntervalSince(lastUpdateCheck) > 86400 { checkForUpdate() }
     }
 
     /// Called when the panel opens.
@@ -166,13 +172,13 @@ final class Model: ObservableObject {
         }
     }
 
-    private static func explain(_ error: Error) -> String {
+    private static func explain(_ error: Error, server: String = "Sparky") -> String {
         guard let e = error as? URLError else { return error.localizedDescription }
         switch e.code {
         case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .networkConnectionLost, .notConnectedToInternet:
-            return "Sparky is not reachable. At home or on VPN?"
+            return "\(server) is not reachable." + (server == "Sparky" ? " At home or on VPN?" : "")
         case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .secureConnectionFailed, .serverCertificateHasBadDate:
-            return "This Mac does not trust the certificate of Sparky"
+            return "This Mac does not trust the certificate of \(server)"
         default: return e.localizedDescription
         }
     }
@@ -258,6 +264,35 @@ final class Model: ObservableObject {
         }
     }
 
+    // MARK: Updates
+
+    /// Once a day without a word unless there is something new, or by hand with an answer.
+    func checkForUpdate(byHand: Bool = false) {
+        guard !updating else { return }
+        lastUpdateCheck = Date()
+        if byHand { updateStatus = "Checking …" }
+        Task {
+            do {
+                let latest = try await Updater.latest()
+                update = Version.isNewer(latest, than: Updater.current) ? latest : nil
+                updateStatus = byHand && update == nil ? "Up to date" : ""
+            } catch {
+                if byHand { updateStatus = Model.explain(error, server: "GitHub") }
+            }
+        }
+    }
+
+    func installUpdate() {
+        guard !updating else { return }
+        updating = true
+        updateStatus = ""
+        backUp(force: true)
+        Task {
+            do { try await Updater.install(log: files.folder.appendingPathComponent("update.log")) } catch { updateStatus = Model.explain(error, server: "GitHub") }
+            updating = false
+        }
+    }
+
     // MARK: Login item
 
     var startsAtLogin: Bool {
@@ -269,9 +304,10 @@ final class Model: ObservableObject {
     }
 
     /// Sample data for the preview images.
-    func preview(_ store: Store, today: String, error: String = "") {
+    func preview(_ store: Store, today: String, error: String = "", update: String? = nil) {
         self.store = store
         (self.today, selected, month, syncError, hasKey) = (today, today, Day.month(today), error, true)
+        self.update = update
         refresh()
     }
 }

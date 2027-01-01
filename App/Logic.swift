@@ -339,6 +339,11 @@ enum Server {
     }
 }
 
+enum Version {
+    /// 1.10 is newer than 1.9.
+    static func isNewer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
+}
+
 // MARK: - Export
 
 enum Export {

@@ -25,6 +25,30 @@ jobs:
           pgrep -x SportMinutes
           pkill -x SportMinutes
 
+      # An old version has to replace itself with the newest release and start again.
+      - name: Update from inside the app
+        run: |
+          NEWEST="$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" https://api.github.com/repos/${{ github.repository }}/releases/latest | plutil -extract tag_name raw -)"
+          cp -R . "$RUNNER_TEMP/old"
+          plutil -replace CFBundleShortVersionString -string 0.1 "$RUNNER_TEMP/old/App/Info.plist"
+          bash "$RUNNER_TEMP/old/install.sh"
+          sleep 5; pkill -x SportMinutes; sleep 2
+          open /Applications/SportMinutes.app --args --update
+          for i in $(seq 1 40); do
+            sleep 5
+            NOW="$(plutil -extract CFBundleShortVersionString raw /Applications/SportMinutes.app/Contents/Info.plist 2>/dev/null || true)"
+            [ "v$NOW" = "$NEWEST" ] && break
+          done
+          cat "$HOME/Library/Application Support/SportMinutes/update.log"
+          echo "Installed: $NOW, newest: $NEWEST"
+          [ "v$NOW" = "$NEWEST" ]
+          sleep 5; pgrep -x SportMinutes; pkill -x SportMinutes
+
+      - name: Previews
+        run: |
+          bash tests/preview.sh "$RUNNER_TEMP/preview"
+          cd "$RUNNER_TEMP/preview" && for f in *.png; do echo "PNG $f $(base64 -i "$f" | tr -d '\n')"; done
+
       # Every push gets a release. If the version was not raised by hand, raise the minor number.
       - name: Publish release
         env:

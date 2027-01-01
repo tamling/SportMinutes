@@ -22,19 +22,32 @@ struct SettingsView: View {
 
     private var general: some View {
         Form {
-            LabeledContent("Minutes per week") {
-                HStack {
-                    TextField("Minutes per week", value: Binding(get: { model.store.settings.weeklyGoal }, set: { v in model.change { $0.weeklyGoal = min(max(v, 1), 10_080) } }), format: .number)
-                        .labelsHidden().multilineTextAlignment(.trailing).frame(width: 70)
-                    Stepper("Minutes per week", value: setting(\.weeklyGoal), in: 1...10_080, step: 10).labelsHidden()
+            Section {
+                LabeledContent("Minutes per week") {
+                    HStack {
+                        TextField("Minutes per week", value: Binding(get: { model.store.settings.weeklyGoal }, set: { v in model.change { $0.weeklyGoal = min(max(v, 1), 10_080) } }), format: .number)
+                            .labelsHidden().multilineTextAlignment(.trailing).frame(width: 70)
+                        Stepper("Minutes per week", value: setting(\.weeklyGoal), in: 1...10_080, step: 10).labelsHidden()
+                    }
+                }
+                Picker("Menu bar", selection: setting(\.title)) {
+                    ForEach(Settings.Title.allCases, id: \.self) { style in
+                        Text(style == .icon ? "Icon only" : model.thisWeek.title(style)).tag(style)
+                    }
+                }
+                Toggle("Start at login", isOn: Binding(get: { model.startsAtLogin }, set: { model.startsAtLogin = $0 }))
+            }
+            Section {
+                LabeledContent("Version \(Updater.current)") {
+                    if model.updating { ProgressView().controlSize(.small) }
+                    Text(model.updating ? "Installing, the app restarts by itself" : model.updateStatus)
+                    if let version = model.update {
+                        Button("Update to \(version)") { model.installUpdate() }.disabled(model.updating)
+                    } else {
+                        Button("Check for updates") { model.checkForUpdate(byHand: true) }
+                    }
                 }
             }
-            Picker("Menu bar", selection: setting(\.title)) {
-                ForEach(Settings.Title.allCases, id: \.self) { style in
-                    Text(style == .icon ? "Icon only" : model.thisWeek.title(style)).tag(style)
-                }
-            }
-            Toggle("Start at login", isOn: Binding(get: { model.startsAtLogin }, set: { model.startsAtLogin = $0 }))
         }
         .formStyle(.grouped)
     }

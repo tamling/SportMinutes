@@ -83,10 +83,21 @@ struct PanelView: View {
                 }
                 .padding(8).background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
             }
+            if let version = model.update { updateBanner(version) }
             Divider()
             footer
         }
         .padding(14)
+    }
+
+    private func updateBanner(_ version: String) -> some View {
+        HStack {
+            Text(model.updating ? "Installing \(version) …" : model.updateStatus.isEmpty ? "Version \(version) is available" : model.updateStatus)
+                .font(.caption).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if model.updating { ProgressView().controlSize(.small) } else { Button("Update") { model.installUpdate() }.controlSize(.small) }
+        }
+        .padding(8).background(Look.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var footer: some View {

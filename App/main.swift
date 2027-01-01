@@ -51,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watch = model.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.updateItem() }
         model.launch()
         updateItem()
+        // Installs the newest release right away: open -a SportMinutes --args --update
+        if CommandLine.arguments.contains("--update") { return model.installUpdate() }
         if !UserDefaults.standard.bool(forKey: "welcomed") {
             UserDefaults.standard.set(true, forKey: "welcomed")
             model.startsAtLogin = true

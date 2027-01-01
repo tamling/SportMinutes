@@ -32,7 +32,7 @@ func sample(_ count: Int, error: String = "") -> Model {
     }
     store.settings.server = "https://sparky.example.lan"
     store.lastSync = Date().addingTimeInterval(-300)
-    model.preview(store, today: "2027-01-01", error: error)
+    model.preview(store, today: "2027-01-01", error: error, update: count == 0 ? "1.2" : nil)
     return model
 }
 
