@@ -8,6 +8,7 @@ A macOS menu bar app that shows how many minutes of sport you did this week. It 
 
 - Weekly goal in minutes, with minutes and days left
 - Minutes by category, with an optional goal for each one
+- A crown for every week that reached the goal, with the current row, the best row and the total
 - Calendar with a dot for every activity
 - Add activities by hand
 - Export as CSV or as a calendar file (.ics) for any period
@@ -40,6 +41,7 @@ The app looks for a new release once a day and shows an "Update" button in the o
 
 - A week runs from Monday to Sunday.
 - If the same workout comes from Strava and Apple Health, it counts once. Two entries are the same if they overlap by at least half of the shorter one. Your own entries win over Strava, Strava wins over Apple Health.
+- Crowns are measured against the current goal. If you change the goal, past weeks are counted again. The running week breaks no row before it is over.
 - Categories can be renamed or left out in the settings.
 
 ## Security

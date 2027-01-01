@@ -272,6 +272,35 @@ struct WeekSummary: Equatable {
     }
 }
 
+/// The weeks in which the goal was reached, measured against the current goal.
+struct Crowns: Equatable {
+    /// The Mondays of these weeks.
+    private(set) var weeks: Set<String> = []
+    /// Weeks in a row up to now. The running week counts once it is reached and breaks nothing before.
+    private(set) var current = 0
+    private(set) var best = 0
+
+    init() {}
+
+    init(activities: [Activity], goal: Int, today: String) {
+        var sums: [String: Double] = [:], mondays: [String: String] = [:]
+        for a in activities {
+            let monday = mondays[a.day] ?? Day.weekStart(a.day)
+            mondays[a.day] = monday
+            sums[monday, default: 0] += a.minutes
+        }
+        let now = Day.weekStart(today)
+        weeks = Set(sums.filter { Int($0.value.rounded()) >= goal && $0.key <= now }.keys)
+        for start in weeks where !weeks.contains(Day.add(-7, to: start)) {
+            var length = 1, next = Day.add(7, to: start)
+            while weeks.contains(next) { length += 1; next = Day.add(7, to: next) }
+            best = max(best, length)
+            // `next` is the first week missed after this row.
+            if next >= now { current = length }
+        }
+    }
+}
+
 // MARK: - SparkyFitness
 
 /// The parts of GET /api/v2/exercise-entries/history that matter here.

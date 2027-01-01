@@ -28,6 +28,9 @@ func sample(_ count: Int, error: String = "") -> Model {
     }
     if count > 0 {
         store.manual = [Activity(id: "m", sport: "Yoga", title: "Yoga", day: "2027-01-01", time: "20:00", zone: nil, minutes: 10, distanceKm: nil, source: Activity.manual)]
+        store.manual += ["2026-12-23", "2026-12-16", "2026-12-09", "2026-11-04", "2026-10-28", "2026-10-21", "2026-10-14", "2026-10-07", "2026-09-02"].map {
+            Activity(id: $0, sport: "Cycling", title: "Cycling", day: $0, time: "18:00", zone: nil, minutes: 155, distanceKm: nil, source: Activity.manual)
+        }
         store.settings.sportGoals = ["Strength": 40]
     }
     store.settings.server = "https://sparky.example.lan"
@@ -42,6 +45,8 @@ MainActor.assumeIsolated {
     render("week", PanelView(model: model, showSettings: {}, showExport: {}))
     render("week-dark", PanelView(model: model, showSettings: {}, showExport: {}), dark: true)
     render("empty", PanelView(model: sample(0, error: "Sparky is not reachable. At home or on VPN?"), showSettings: {}, showExport: {}))
+    model.month = "2026-12"
+    render("december", PanelView(model: model, showSettings: {}, showExport: {}))
     render("edit", PanelView(model: model, showSettings: {}, showExport: {}, editing: model.store.manual[0]))
     for (i, name) in ["goal", "sparky", "categories", "backup"].enumerated() { render("settings-\(name)", SettingsView(model: model, tab: i)) }
     render("export", ExportView(model: model))

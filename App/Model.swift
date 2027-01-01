@@ -43,6 +43,7 @@ final class Model: ObservableObject {
     @Published private(set) var store = Store()
     @Published private(set) var activities: [Activity] = []
     @Published private(set) var byDay: [String: [Activity]] = [:]
+    @Published private(set) var crowns = Crowns()
     @Published private(set) var today = Day.of(Date())
     @Published var selected = Day.of(Date())
     @Published var month = Day.month(Day.of(Date()))
@@ -116,6 +117,7 @@ final class Model: ObservableObject {
         if day != today {
             if selected == today { selected = day; month = Day.month(day) }
             today = day
+            refresh()
         }
         backUp()
         if Date().timeIntervalSince(lastTry) > 30 * 60 { sync() }
@@ -133,6 +135,7 @@ final class Model: ObservableObject {
     private func refresh() {
         activities = store.counted()
         byDay = Dictionary(grouping: activities, by: \.day)
+        crowns = Crowns(activities: activities, goal: store.settings.weeklyGoal, today: today)
     }
 
     private func save() {

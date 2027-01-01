@@ -81,6 +81,19 @@ check(WeekSummary(of: "2026-12-27", activities: week, settings: settings, today:
 settings.weeklyGoal = 60
 check(WeekSummary(of: "2027-01-01", activities: week, settings: settings, today: "2027-01-01").title(.left) == "Done", "reached")
 
+// Crowns
+func crowns(_ weeks: [(String, Double)]) -> Crowns {
+    Crowns(activities: weeks.enumerated().map { act("\($0)", "Cycling", $1.0, "08:00", $1.1, "Strava") }, goal: 150, today: "2027-01-01")
+}
+let early = [("2026-11-02", 150.0), ("2026-11-10", 100.0), ("2026-11-15", 50.0), ("2026-11-18", 200.0)] // Three weeks, the second one in two parts.
+check(crowns(early).best == 3 && crowns(early).current == 0 && crowns(early).weeks.count == 3, "old row: \(crowns(early))")
+check(crowns(early + [("2026-12-21", 150), ("2026-12-30", 20)]).current == 1, "running week does not break the row")
+check(crowns(early + [("2026-12-21", 150), ("2026-12-30", 150)]).current == 2, "running week counts once reached")
+check(crowns([("2026-12-20", 150)]).current == 0, "last week missed")
+check(crowns([("2026-12-21", 149.4)]).weeks.isEmpty && crowns([("2026-12-21", 149.6)]).best == 1, "rounded like the overview")
+check(crowns([("2027-01-05", 150)]).weeks.isEmpty, "future week")
+check(crowns([]) == Crowns(), "nothing")
+
 // Merge, store
 var store = Store()
 store.synced = [act("old", "Cycling", "2026-01-01", "08:00", 20, "Strava"), act("gone", "Cycling", "2026-12-30", "08:00", 20, "Strava")]

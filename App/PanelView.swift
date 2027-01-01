@@ -3,6 +3,8 @@ import SwiftUI
 enum Look {
     static let accent = Color(red: 0.09, green: 0.71, blue: 0.62)
 
+    static let gold = Color(red: 0.95, green: 0.68, blue: 0.12)
+
     static func symbol(_ sport: String) -> String {
         switch sport {
         case "Cycling": return "figure.outdoor.cycle"
@@ -71,6 +73,7 @@ struct PanelView: View {
         let week = model.week(model.selected)
         return VStack(alignment: .leading, spacing: 12) {
             WeekView(model: model, week: week)
+            CrownView(crowns: model.crowns)
             Divider()
             MonthView(model: model)
             Divider()
@@ -201,6 +204,29 @@ struct WeekView: View {
     }
 }
 
+/// Weeks in a row with the goal reached, the best row and all of them together.
+struct CrownView: View {
+    let crowns: Crowns
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "crown.fill").foregroundStyle(crowns.weeks.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Look.gold)).frame(width: 18)
+            if crowns.weeks.isEmpty {
+                Text("No week reached yet").foregroundStyle(.secondary)
+            } else {
+                Text(crowns.current == 1 ? "1 week in a row" : "\(crowns.current) weeks in a row").fontWeight(.medium)
+                Spacer(minLength: 4)
+                Text("Best \(crowns.best) · Total \(crowns.weeks.count)").monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 7).padding(.horizontal, 8)
+        .background(Look.gold.opacity(crowns.weeks.isEmpty ? 0.06 : 0.14), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct MonthView: View {
     @ObservedObject var model: Model
 
@@ -222,7 +248,15 @@ struct MonthView: View {
             }
             ForEach(Day.grid(model.month), id: \.[0]) { week in
                 HStack(spacing: 0) {
-                    Text("\(Day.weekNumber(week[0]))").font(.caption2).foregroundStyle(.tertiary).monospacedDigit().frame(width: 24)
+                    Group {
+                        if model.crowns.weeks.contains(week[0]) {
+                            Image(systemName: "crown.fill").font(.system(size: 10)).foregroundStyle(Look.gold)
+                                .help("Goal reached in week \(Day.weekNumber(week[0]))").accessibilityLabel("Goal reached")
+                        } else {
+                            Text("\(Day.weekNumber(week[0]))").font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                        }
+                    }
+                    .frame(width: 24)
                     ForEach(week, id: \.self) { cell($0) }
                 }
                 .background(week.contains(model.selected) ? AnyShapeStyle(.quaternary.opacity(0.5)) : AnyShapeStyle(.clear), in: RoundedRectangle(cornerRadius: 7))
