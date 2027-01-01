@@ -103,5 +103,52 @@ check(Export.fold(String(repeating: "ä", count: 100)).components(separatedBy: "
 let files = (1...31).map { Backup.file(String(format: "2026-12-%02d", $0)) } + ["SportMinutes-notes.json", "other.txt"]
 check(Backup.outdated(files) == ["SportMinutes-2026-12-01.json"], "outdated: \(Backup.outdated(files))")
 
+// Sync with a small stand-in for Sparky (tests/server.py)
+let server = URL(string: "http://127.0.0.1:8799")!
+do {
+    let all = try await Sparky.fetch(server: server, key: "right", from: nil)
+    check(all.count == 250, "all pages: \(all.count)")
+    let recent = try await Sparky.fetch(server: server, key: "right", from: "2026-12-20")
+    check(recent.count == 100, "stops at the cutoff: \(recent.count)")
+} catch { check(false, "sync: \(error)") }
+do {
+    _ = try await Sparky.fetch(server: server, key: "wrong", from: nil)
+    check(false, "wrong key accepted")
+} catch { check(error.localizedDescription == "Sparky rejected the API key", "\(error)") }
+do {
+    _ = try await Sparky.fetch(server: server.appendingPathComponent("moved"), key: "right", from: nil)
+    check(false, "redirect followed")
+} catch { check(error.localizedDescription.contains("302"), "\(error)") }
+
+// Saving, damaged file, restore
+let files2 = Files(folder: FileManager.default.temporaryDirectory.appendingPathComponent("sportminutes-\(UUID().uuidString)"))
+let second = files2.folder.appendingPathComponent("second")
+try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+await MainActor.run {
+    let model = Model(files: files2)
+    model.launch()
+    model.put(act("m", "Yoga", "2026-12-30", "08:00", 25, Activity.manual))
+    model.change { $0.weeklyGoal = 200; $0.backupFolder = second.path }
+    model.backUp(force: true)
+    check(model.backupError.isEmpty && files2.list(files2.backups).count == 1 && files2.list(second).count == 1, "backup in both folders: \(model.backupError)")
+
+    let again = Model(files: files2)
+    again.launch()
+    check(again.store == model.store, "loaded again")
+
+    try! Data("broken".utf8).write(to: files2.data)
+    let repaired = Model(files: files2)
+    repaired.launch()
+    check(repaired.store.manual.count == 1 && repaired.store.settings.weeklyGoal == 200 && !repaired.notice.isEmpty, "repaired from the backup")
+
+    repaired.delete(repaired.store.manual[0])
+    repaired.restore(files2.list(second)[0].url)
+    check(repaired.store.manual.count == 1, "restored")
+
+    repaired.change { $0.backupFolder = "/Volumes/missing" }
+    repaired.backUp(force: true)
+    check(repaired.backupError.contains("not available") && !FileManager.default.fileExists(atPath: "/Volumes/missing"), "missing volume")
+}
+
 print(failures == 0 ? "All tests passed." : "\(failures) test(s) failed.")
 exit(failures == 0 ? 0 : 1)

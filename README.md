@@ -1,0 +1,52 @@
+<img src="Logo/logo.png" width="128" alt="SportMinutes logo">
+
+# SportMinutes
+
+A macOS menu bar app that shows how many minutes of sport you did this week. It reads your workouts from your self-hosted [SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness), which collects them from Strava and Apple Health.
+
+<img src="Logo/screenshot.png" width="320" alt="Week overview with goal, categories and calendar">
+
+- Weekly goal in minutes, with minutes and days left
+- Minutes by category, with an optional goal for each one
+- Calendar with a dot for every activity
+- Add activities by hand
+- Export as CSV or as a calendar file (.ics) for any period
+- Daily backups
+
+## Install
+
+```
+bash <(curl -fsSL https://github.com/tamling/SportMinutes/releases/latest/download/install.sh)
+```
+
+Run it again to update. Requirements: macOS 14+, Xcode or the Command Line Tools.
+
+Left click opens the overview, right click the menu with "Quit". No icon in the menu bar? Open SportMinutes from Applications again. The settings then appear.
+
+## Connect SparkyFitness
+
+1. In SparkyFitness, open Settings > API Key Management and generate a key with read access.
+2. In SportMinutes, open Settings > Sparky and enter the address and the key.
+
+- The address must use HTTPS. This Mac must trust the certificate.
+- The app syncs every 30 minutes and only reads.
+- The key is stored in the macOS keychain. After an update, macOS may ask once whether the app may read it.
+
+## What counts
+
+- A week runs from Monday to Sunday.
+- If the same workout comes from Strava and Apple Health, it counts once. Two entries are the same if they overlap by at least half of the shorter one. Your own entries win over Strava, Strava wins over Apple Health.
+- Categories can be renamed or left out in the settings.
+
+## Files
+
+- Data: `~/Library/Application Support/SportMinutes/data.json`
+- Backups: `~/Library/Application Support/SportMinutes/Backups`, the last 30 days with data. A second folder can be chosen in the settings.
+
+## Releases
+
+Every push to `main` creates a release. The version number goes up automatically.
+
+## License
+
+GPL-3.0
