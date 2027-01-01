@@ -415,12 +415,3 @@ enum Backup {
         Array(files.filter { day($0) != nil }.sorted(by: >).dropFirst(keep))
     }
 }
-
-enum Placement {
-    /// Centered below the icon, hanging from the menu bar, moved inwards at the screen edges.
-    static func origin(size: CGSize, anchorX: CGFloat, area: CGRect) -> CGPoint {
-        let margin: CGFloat = 8
-        let x = min(max(anchorX - size.width / 2, area.minX + margin), area.maxX - size.width - margin)
-        return CGPoint(x: x.rounded(), y: max(area.maxY - size.height - 4, area.minY + margin).rounded())
-    }
-}
