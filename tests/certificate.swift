@@ -5,6 +5,8 @@ func attempt(_ server: String, _ allow: Bool) async -> String {
         return (error as? URLError).map { "\($0.code.rawValue)" } ?? "\(error)"
     }
 }
-let strict = await attempt("https://sparky.lan:8798", false), allowed = await attempt("https://sparky.lan:8798", true)
-print("Untrusted certificate refused: \(strict), accepted: \(allowed)")
-exit(["-1202", "-1200"].contains(strict) && allowed == "250" ? 0 : 1)
+for (server, allow) in [("https://sparky.lan:8798", false), ("https://sparky.lan:8798", false), ("https://sparky.lan:8798", true), ("https://sparky.lan:8798", false), ("https://api.github.com", false), ("https://api.github.com", true)] {
+    let start = Date()
+    print("DIAG", server, allow, await attempt(server, allow), Date().timeIntervalSince(start))
+}
+exit(1)
