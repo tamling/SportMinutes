@@ -43,7 +43,11 @@ echo "Building SportMinutes $(sed -n '/CFBundleShortVersionString/{n;s/.*<string
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 build_app "$SRC" "$OUT"
-pkill -x SportMinutes 2>/dev/null && sleep 1 || true
+# -a: without it, pkill spares the app if the app itself started this update.
+if pkill -a -x SportMinutes 2>/dev/null; then
+  for _ in $(seq 1 50); do pgrep -a -x SportMinutes >/dev/null || break; sleep 0.2; done
+  pkill -a -9 -x SportMinutes 2>/dev/null || true
+fi
 rm -rf "$APP_PATH"
 cp -R "$OUT/SportMinutes.app" "$APP_PATH"
 open "$APP_PATH"

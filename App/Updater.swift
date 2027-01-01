@@ -40,6 +40,9 @@ enum Updater {
             process.terminationHandler = { _ in done.resume() }
             do { try process.run() } catch { process.terminationHandler = nil; done.resume() }
         }
+        if process.processIdentifier != 0, !process.isRunning, process.terminationStatus == 0 {
+            throw AppError("Installed. Quit SportMinutes and open it again.")
+        }
         let last = (try? String(contentsOf: log, encoding: .utf8))?.split(separator: "\n").last.map(String.init) ?? "The installer did not start"
         throw AppError("Update failed. \(last)")
     }

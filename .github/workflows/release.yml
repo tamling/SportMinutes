@@ -46,26 +46,8 @@ jobs:
           pgrep -x SportMinutes
           pkill -x SportMinutes
 
-      # An old version has to replace itself with the newest release and start again.
       - name: Update from inside the app
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          NEWEST="$(gh release view --json tagName --jq .tagName)"
-          cp -R . "$RUNNER_TEMP/old"
-          plutil -replace CFBundleShortVersionString -string 0.1 "$RUNNER_TEMP/old/App/Info.plist"
-          bash "$RUNNER_TEMP/old/install.sh"
-          sleep 5; pkill -x SportMinutes; sleep 2
-          open /Applications/SportMinutes.app --args --update
-          for i in $(seq 1 40); do
-            sleep 5
-            NOW="$(plutil -extract CFBundleShortVersionString raw /Applications/SportMinutes.app/Contents/Info.plist 2>/dev/null || true)"
-            [ "v$NOW" = "$NEWEST" ] && break
-          done
-          cat "$HOME/Library/Application Support/SportMinutes/update.log"
-          echo "Installed: $NOW, newest: $NEWEST"
-          [ "v$NOW" = "$NEWEST" ]
-          sleep 5; pgrep -x SportMinutes; pkill -x SportMinutes
+        run: bash tests/update.sh
 
       - name: Previews
         run: |
