@@ -1,5 +1,5 @@
 # A small stand-in for the workout history of SparkyFitness, used by tests/run.sh.
-import datetime, json
+import datetime, json, ssl, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -32,4 +32,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", 8799), Handler).serve_forever()
+# With a certificate and key as arguments it speaks HTTPS on another port.
+server = HTTPServer(("127.0.0.1", 8798 if len(sys.argv) > 2 else 8799), Handler)
+if len(sys.argv) > 2:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(sys.argv[1], sys.argv[2])
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+server.serve_forever()

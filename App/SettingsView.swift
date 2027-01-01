@@ -90,6 +90,7 @@ private struct SparkySettings: View {
             Section {
                 TextField("Address", text: $server, prompt: Text("https://sparky.example.lan"))
                 SecureField("API key", text: $key, prompt: Text(model.hasKey ? "Saved in the keychain" : "From Sparky: Settings > API Key Management"))
+                Toggle("Accept untrusted certificate", isOn: Binding(get: { model.store.settings.allowUntrusted }, set: { model.allowUntrusted($0) }))
                 HStack {
                     status
                     Spacer()

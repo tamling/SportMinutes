@@ -37,6 +37,8 @@ struct Settings: Codable, Equatable {
     var hidden: Set<String> = []
     var title = Title.progress
     var server = ""
+    /// Accept a certificate this Mac does not trust. Only for the server above.
+    var allowUntrusted = false
     var backupFolder: String?
 
     init() {}
@@ -50,6 +52,7 @@ struct Settings: Codable, Equatable {
         hidden = try c.decodeIfPresent(Set<String>.self, forKey: .hidden) ?? hidden
         title = (try? c.decodeIfPresent(Title.self, forKey: .title)) ?? title
         server = try c.decodeIfPresent(String.self, forKey: .server) ?? server
+        allowUntrusted = try c.decodeIfPresent(Bool.self, forKey: .allowUntrusted) ?? allowUntrusted
         backupFolder = try c.decodeIfPresent(String.self, forKey: .backupFolder)
     }
 }

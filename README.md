@@ -33,7 +33,7 @@ The app looks for a new release once a day and shows an "Update" button in the o
 1. In SparkyFitness, open Settings > API Key Management and generate a key with read access.
 2. In SportMinutes, open Settings > Sparky and enter the address and the key.
 
-- The address must use HTTPS. This Mac must trust the certificate.
+- The address must use HTTPS. If this Mac does not trust the certificate, trust it in the keychain or turn on "Accept untrusted certificate".
 - The app syncs every 30 minutes and only reads.
 - The key is stored in the macOS keychain. After an update, macOS may ask once whether the app may read it.
 
@@ -47,6 +47,7 @@ The app looks for a new release once a day and shows an "Update" button in the o
 ## Security
 
 - The app only reads from SparkyFitness, only over HTTPS, and does not follow redirects, so the API key reaches no other server.
+- With "Accept untrusted certificate" the connection is still encrypted, but the app no longer checks that it really talks to your server. Someone in your network could then pose as it and read the API key. Use a key with read access only. The option is off by default and never applies to updates.
 - Apart from that it only contacts GitHub, for updates.
 - The API key is in the keychain and never in the data file, backups or exports.
 - The data file and the backups can only be read by your user. They are not encrypted.

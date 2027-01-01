@@ -7,21 +7,36 @@ struct AppError: LocalizedError {
 }
 
 /// Redirects are not followed, so the API key only ever goes to the chosen server.
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+/// An untrusted certificate is accepted only for that server, and only if the user allowed it.
+private final class Guardian: NSObject, URLSessionTaskDelegate {
+    let host: String?
+
+    init(untrusted host: String?) { self.host = host }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let space = challenge.protectionSpace
+        guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust, let host = host,
+              space.host.caseInsensitiveCompare(host) == .orderedSame, let trust = space.serverTrust else {
+            return completionHandler(.performDefaultHandling, nil)
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
 }
 
 /// Reads workouts from SparkyFitness. Never writes.
 enum Sparky {
-    private static let session: URLSession = {
+    private static func session(_ untrusted: String?) -> URLSession {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 20
         c.httpCookieStorage = nil
-        return URLSession(configuration: c, delegate: NoRedirect(), delegateQueue: nil)
-    }()
+        return URLSession(configuration: c, delegate: Guardian(untrusted: untrusted), delegateQueue: nil)
+    }
 
-    private static func page(_ number: Int, server: URL, key: String) async throws -> SparkyPage {
+    private static func page(_ number: Int, session: URLSession, server: URL, key: String) async throws -> SparkyPage {
         var parts = URLComponents(url: server.appendingPathComponent("api/v2/exercise-entries/history"), resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "page", value: "\(number)"), URLQueryItem(name: "pageSize", value: "100")]
         var request = URLRequest(url: parts.url!)
@@ -38,10 +53,12 @@ enum Sparky {
     }
 
     /// Workouts from the newest back to `cutoff`, or all of them. Sparky sorts by date, newest first.
-    static func fetch(server: URL, key: String, from cutoff: String?) async throws -> [Activity] {
+    static func fetch(server: URL, key: String, allowUntrusted: Bool = false, from cutoff: String?) async throws -> [Activity] {
+        let session = session(allowUntrusted ? server.host : nil)
+        defer { session.finishTasksAndInvalidate() }
         var list: [Activity] = [], number = 1
         while true {
-            let p = try await page(number, server: server, key: key)
+            let p = try await page(number, session: session, server: server, key: key)
             if number == 1 && p.pagination.totalCount == 0 { throw AppError("Sparky has no entries") }
             list += p.activities
             if !p.pagination.hasMore || p.sessions.isEmpty { return list }

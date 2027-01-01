@@ -157,10 +157,11 @@ final class Model: ObservableObject {
         lastTry = Date()
         // Once a week everything, otherwise the last 45 days.
         let full = store.lastFullSync.map { Date().timeIntervalSince($0) > 7 * 86400 } ?? true
+        let allowUntrusted = store.settings.allowUntrusted
         let cutoff = full ? nil : Day.add(-45, to: today)
         Task {
             do {
-                let fetched = try await Sparky.fetch(server: server, key: key, from: cutoff)
+                let fetched = try await Sparky.fetch(server: server, key: key, allowUntrusted: allowUntrusted, from: cutoff)
                 // A full sync covers what the server has. Anything older than that stays.
                 store.merge(fetched, from: cutoff ?? fetched.map(\.day).min() ?? Day.add(1, to: today))
                 store.lastSync = Date()
@@ -184,6 +185,11 @@ final class Model: ObservableObject {
             return "This Mac does not trust the certificate of \(server)"
         default: return e.localizedDescription
         }
+    }
+
+    func allowUntrusted(_ on: Bool) {
+        change { $0.allowUntrusted = on }
+        sync()
     }
 
     /// Saves address and key, then syncs everything. An empty key keeps the stored one.
