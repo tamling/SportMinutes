@@ -1,0 +1,107 @@
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String, line: Int = #line) {
+    if !ok { failures += 1; print("FAILED line \(line): \(what)") }
+}
+
+func act(_ id: String, _ sport: String, _ day: String, _ time: String?, _ minutes: Double, _ source: String, title: String? = nil, zone: String? = "Europe/Oslo") -> Activity {
+    Activity(id: id, sport: sport, title: title ?? sport, day: day, time: time, zone: zone, minutes: minutes, distanceKm: nil, source: source)
+}
+
+// Categories
+check(Sport.category("VirtualRide") == "Cycling", "VirtualRide")
+check(Sport.category("TrailRun") == "Running", "TrailRun")
+check(Sport.category("Outdoor walk") == "Walking", "Outdoor walk")
+check(Sport.category("Traditional Strength Training") == "Strength", "strength")
+check(Sport.category("WeightTraining") == "Strength", "WeightTraining")
+check(Sport.category("Crunches") == "Crunches", "no match inside words")
+check(Sport.category("RockClimbing") == "Rock Climbing", "RockClimbing")
+check(Sport.category("") == "Other", "empty")
+
+// Days and weeks
+check(Day.weekStart("2027-01-01") == "2026-12-28", "week start")
+check(Day.weekStart("2026-12-28") == "2026-12-28", "Monday")
+check(Day.weekStart("2027-01-03") == "2026-12-28", "Sunday")
+check(Day.weekNumber("2027-01-01") == 53, "week number")
+check(Day.add(1, to: "2026-12-31") == "2027-01-01", "add")
+check(Day.month("2027-01-31", add: -1) == "2026-12", "month back")
+check(Day.grid("2027-01").count == 5 && Day.grid("2027-01")[0][0] == "2026-12-28" && Day.grid("2027-01")[4][6] == "2027-01-31", "grid January")
+check(Day.grid("2026-12").last!.contains("2026-12-31"), "grid December")
+check(Day.of(ISO8601DateFormatter().date(from: "2027-01-01T23:30:00Z")!, zone: TimeZone(identifier: "Europe/Oslo")!) == "2027-01-02", "local day")
+
+// Sparky response: fields as in SparkyFitness 1.14
+let json = """
+{"sessions":[
+ {"id":"a","type":"individual","name":"Active Calories","duration_minutes":0,"entry_date":"2026-09-07","entry_time":null,"notes":"Active calories logged from Apple Health (updated).","distance":null,"source":"HealthKit","exercise_snapshot":{"id":"x","name":"Active Calories","category":null}},
+ {"id":"b","type":"individual","name":"Cycling","duration_minutes":5.790600683291753,"entry_date":"2026-04-13","entry_time":"08:27:00","notes":"Source: HealthKit, Activity Type: Cycling","distance":1.23,"source":"HealthKit","exercise_snapshot":{"id":"x","name":"Cycling","category":"Cardio"}},
+ {"id":"c","type":"individual","name":"Morning trip, fast","duration_minutes":6,"entry_date":"2026-04-13","entry_time":"08:27:17","record_timezone":"Europe/Oslo","notes":"Synced from Strava. Type: Ride. Moving time: 6min. Elevation: 18m","distance":1.23,"source":"Strava","exercise_snapshot":null},
+ {"id":"d","type":"preset","name":"Leg day","total_duration_minutes":45,"entry_date":"2026-04-14","notes":null,"source":"manual","status":"completed","exercises":[{"entry_time":"18:10:00"},{"entry_time":"18:00:00"}]},
+ {"id":"e","type":"preset","name":"Plan","total_duration_minutes":45,"entry_date":"2026-04-15","notes":null,"source":"plan","status":"planned","exercises":[]}
+],"pagination":{"page":1,"pageSize":100,"totalCount":5,"hasMore":false}}
+"""
+let page = try JSONDecoder().decode(SparkyPage.self, from: Data(json.utf8))
+let parsed = page.activities
+check(parsed.map(\.id) == ["b", "c", "d"], "entries: \(parsed.map(\.id))")
+check(parsed[0].sport == "Cycling" && parsed[1].sport == "Cycling" && parsed[2].sport == "Strength", "sports")
+check(parsed[1].title == "Morning trip, fast" && parsed[1].time == "08:27", "title and time")
+check(parsed[2].time == "18:00", "earliest exercise")
+
+// Duplicates
+setenv("TZ", "Europe/Oslo", 1)
+NSTimeZone.resetSystemTimeZone()
+check(Duplicates.remove(parsed).map(\.id).sorted() == ["c", "d"], "Strava wins over Apple Health")
+let two = [act("1", "Cycling", "2026-04-01", "08:00", 20, "Strava"), act("2", "Cycling", "2026-04-01", "16:00", 20, "Strava")]
+check(Duplicates.remove(two).count == 2, "two rides on one day")
+check(Duplicates.remove(two + [act("3", "Cycling", "2026-04-01", "08:02", 19, "HealthKit"), act("4", "Cycling", "2026-04-01", "16:01", 22, "HealthKit")]).map(\.id).sorted() == ["1", "2"], "four entries, two rides")
+check(Duplicates.remove([act("1", "Cycling", "2026-04-01", "08:00", 30, "Strava"), act("2", "Walking", "2026-04-01", "08:29", 30, "HealthKit")]).count == 2, "one after the other")
+check(Duplicates.remove([act("1", "Cycling", "2026-04-01", nil, 30, "Strava"), act("2", "Cycling", "2026-04-01", "08:00", 31, "HealthKit")]).count == 1, "without time")
+check(Duplicates.remove([act("1", "Cycling", "2026-04-01", nil, 30, "Strava"), act("2", "Cycling", "2026-04-01", nil, 30, "Strava")]).count == 2, "same source without time")
+check(Duplicates.remove([act("1", "Cycling", "2026-04-01", "23:50", 40, "Strava"), act("2", "Cycling", "2026-04-02", "00:00", 30, "HealthKit")]).count == 1, "across midnight")
+check(Duplicates.remove([act("1", "Cycling", "2026-04-01", "08:00", 40, Activity.manual), act("2", "Cycling", "2026-04-01", "08:00", 38, "Strava")]).map(\.id) == ["1"], "manual entry wins")
+
+// Week
+var settings = Settings()
+settings.sportGoals = ["Strength": 30]
+let week = [act("1", "Cycling", "2026-12-28", "08:00", 60, "Strava"), act("2", "Walking", "2026-12-30", "08:00", 15, "Strava"),
+            act("3", "Cycling", "2026-12-27", "08:00", 99, "Strava")]
+let sum = WeekSummary(of: "2027-01-01", activities: week, settings: settings, today: "2027-01-01")
+check(sum.total == 75 && sum.left == 75 && sum.daysLeft == 3 && sum.perDay == 25, "week: \(sum)")
+check(sum.rows.map(\.sport) == ["Cycling", "Walking", "Strength"] && sum.rows[2].goal == 30, "rows: \(sum.rows)")
+check(sum.title(.progress) == "75/150" && sum.title(.leftDays) == "75 min · 3 d", "titles")
+check(WeekSummary(of: "2026-12-27", activities: week, settings: settings, today: "2027-01-01").daysLeft == 0, "past week")
+settings.weeklyGoal = 60
+check(WeekSummary(of: "2027-01-01", activities: week, settings: settings, today: "2027-01-01").title(.left) == "Done", "reached")
+
+// Merge, store
+var store = Store()
+store.synced = [act("old", "Cycling", "2026-01-01", "08:00", 20, "Strava"), act("gone", "Cycling", "2026-12-30", "08:00", 20, "Strava")]
+store.merge([act("new", "Cycling", "2026-12-31", "08:00", 20, "Strava"), act("new", "Cycling", "2026-12-31", "08:00", 20, "Strava")], from: "2026-12-01")
+check(store.synced.map(\.id) == ["old", "new"], "merge: \(store.synced.map(\.id))")
+store.settings.hidden = ["Cycling"]
+store.lastSync = Date(timeIntervalSince1970: 1_798_800_000)
+check(store.counted().isEmpty, "hidden category")
+check(try Store.decode(store.encoded()) == store, "round trip")
+
+// Server address
+check(Server.url("debian-sparky.lan/")?.absoluteString == "https://debian-sparky.lan", "server without scheme")
+check(Server.url("http://debian-sparky.lan") == nil, "no plain HTTP")
+check(Server.url("") == nil, "empty server")
+
+// Export
+let list = [act("1", "Cycling", "2027-01-01", "08:30", 60, "Strava", title: "=Ride; \"fast\""), act("2", "Walking", "2027-01-02", nil, 15, Activity.manual)]
+let csv = Export.csv(list, name: { $0 }, comma: false)
+check(csv.contains("2027-01-01,08:30,Cycling,\"'=Ride; \"\"fast\"\"\",60,,Strava\r\n"), csv)
+check(Export.csv([Activity(id: "1", sport: "Cycling", title: "x", day: "2027-01-01", time: nil, zone: nil, minutes: 60, distanceKm: 20.5, source: "S")], name: { $0 }, comma: true).contains("2027-01-01;;Cycling;x;60;20,50;S"), "decimal comma")
+let ics = Export.ics(list, name: { $0 == "Walking" ? "Spaziergang, lang" : $0 })
+check(ics.contains("DTSTART:20270101T073000Z\r\nDTEND:20270101T083000Z\r\n"), ics)
+check(ics.contains("DTSTART;VALUE=DATE:20270102\r\nDTEND;VALUE=DATE:20270103\r\n"), "all day")
+check(ics.contains("SUMMARY:Spaziergang\\, lang (15 min)\r\n"), "escaped")
+check(Export.fold(String(repeating: "ä", count: 100)).components(separatedBy: "\r\n").allSatisfy { $0.utf8.count <= 75 }, "fold")
+
+// Backups
+let files = (1...31).map { Backup.file(String(format: "2026-12-%02d", $0)) } + ["SportMinutes-notes.json", "other.txt"]
+check(Backup.outdated(files) == ["SportMinutes-2026-12-01.json"], "outdated: \(Backup.outdated(files))")
+
+print(failures == 0 ? "All tests passed." : "\(failures) test(s) failed.")
+exit(failures == 0 ? 0 : 1)

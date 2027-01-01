@@ -1,0 +1,19 @@
+name: Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tests/run.sh
+      - run: bash install.sh --build-only "$RUNNER_TEMP"
+      - run: bash tests/preview.sh "$RUNNER_TEMP/preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: ${{ runner.temp }}/preview/*.png
