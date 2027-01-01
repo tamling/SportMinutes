@@ -181,7 +181,9 @@ final class Model: ObservableObject {
         switch e.code {
         case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .networkConnectionLost, .notConnectedToInternet:
             return "\(server) is not reachable." + (server == "Sparky" ? " At home or on VPN?" : "")
-        case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .secureConnectionFailed, .serverCertificateHasBadDate:
+        case .secureConnectionFailed:
+            return "\(server) refused the secure connection. Is the address complete, for example with .lan?"
+        case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid:
             return "This Mac does not trust the certificate of \(server)"
         default: return e.localizedDescription
         }
