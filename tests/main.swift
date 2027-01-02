@@ -105,8 +105,8 @@ check(store.counted().isEmpty, "hidden category")
 check(try Store.decode(store.encoded()) == store, "round trip")
 
 // Server address
-check(Server.url("debian-sparky.lan/")?.absoluteString == "https://debian-sparky.lan", "server without scheme")
-check(Server.url("http://debian-sparky.lan") == nil, "no plain HTTP")
+check(Server.url("server.lan/")?.absoluteString == "https://server.lan", "server without scheme")
+check(Server.url("http://server.lan") == nil, "no plain HTTP")
 check(Server.url("") == nil, "empty server")
 
 // Versions
